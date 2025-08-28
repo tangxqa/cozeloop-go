@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -500,6 +501,19 @@ func (c *loopClient) StartSpan(ctx context.Context, name, spanType string, opts 
 		return ctx, DefaultNoopSpan
 	}
 	config := trace.StartSpanOptions{}
+
+	// tangxqa-add-start-202250828: coze-studio trace数据上报Workspace隔离
+	const (
+		spaceIDKey entity.TemplateType = "spaceId"
+	)
+	spaceId := ctx.Value(spaceIDKey)
+	println(spaceId)
+
+	if spaceId != nil {
+		config.WorkspaceID = int64ToString(spaceId)
+	}
+	// tangxqa-add-end
+
 	for _, opt := range opts {
 		if opt == nil {
 			continue
@@ -512,6 +526,22 @@ func (c *loopClient) StartSpan(ctx context.Context, name, spanType string, opts 
 		return ctx, DefaultNoopSpan
 	}
 	return ctx, span
+}
+
+func int64ToString(v interface{}) string {
+	switch val := v.(type) {
+	case *int64:
+		if val == nil {
+			return "" // 或者返回你想要的默认值
+		}
+		return strconv.FormatInt(*val, 10)
+	case string:
+		return val
+	case nil:
+		return ""
+	default:
+		return fmt.Sprintf("%v", v) // 其他类型转为字符串的通用方案
+	}
 }
 
 func (c *loopClient) GetSpanFromContext(ctx context.Context) Span {
